@@ -36,8 +36,16 @@
 				Components/CategoryBadge.swift,
 				Components/PillButton.swift,
 				Components/ThemedCard.swift,
+				"Expense TrackerTests/Expense_TrackerTests.swift",
 			);
 			target = 81061DB42F46152F00C67524 /* Expense Tracker */;
+		};
+		8131D3EA2F5AEC6600EFA171 /* Exceptions for "Expense Tracker" folder in "Expense TrackerTests" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				"Expense TrackerTests/Expense_TrackerTests.swift",
+			);
+			target = 81061DC62F46152F00C67524 /* Expense TrackerTests */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -46,13 +54,9 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				81061DFB2F4616EA00C67524 /* Exceptions for "Expense Tracker" folder in "Expense Tracker" target */,
+				8131D3EA2F5AEC6600EFA171 /* Exceptions for "Expense Tracker" folder in "Expense TrackerTests" target */,
 			);
 			path = "Expense Tracker";
-			sourceTree = "<group>";
-		};
-		81061DCA2F46152F00C67524 /* Expense TrackerTests */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = "Expense TrackerTests";
 			sourceTree = "<group>";
 		};
 		81061DD42F46152F00C67524 /* Expense TrackerUITests */ = {
@@ -91,7 +95,6 @@
 			isa = PBXGroup;
 			children = (
 				81061DB72F46152F00C67524 /* Expense Tracker */,
-				81061DCA2F46152F00C67524 /* Expense TrackerTests */,
 				81061DD42F46152F00C67524 /* Expense TrackerUITests */,
 				81061DB62F46152F00C67524 /* Products */,
 			);
@@ -144,9 +147,6 @@
 			);
 			dependencies = (
 				81061DC92F46152F00C67524 /* PBXTargetDependency */,
-			);
-			fileSystemSynchronizedGroups = (
-				81061DCA2F46152F00C67524 /* Expense TrackerTests */,
 			);
 			name = "Expense TrackerTests";
 			packageProductDependencies = (

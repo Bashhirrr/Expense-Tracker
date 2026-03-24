@@ -10,23 +10,27 @@
 //  Expense Tracker
 //
 
+//
+//  DashboardView.swift
+//  Expense Tracker
+//
+
 import SwiftUI
 import SwiftData
 
 struct DashboardView: View {
 
-    // MARK: - Data
     @Query(sort: \Expense.date, order: .reverse) private var expenses: [Expense]
     @Environment(\.themeManager) var themeManager
+    @Environment(\.notificationManager) var notifManager
     @Environment(AppCoordinator.self) var coordinator
 
-    // MARK: - Local State
     @State private var viewModel = DashboardViewModel()
     @State private var selectedYear: Int = Calendar.current.component(.year, from: .now)
+    @State private var showNotifications = false
 
     private var theme: AppTheme { themeManager.current }
 
-    // MARK: - Filtered by year for chart
     private var expensesForYear: [Expense] {
         expenses.filter {
             Calendar.current.component(.year, from: $0.date) == selectedYear
@@ -35,57 +39,37 @@ struct DashboardView: View {
 
     var body: some View {
         ZStack {
-            // Background
             theme.backgroundPrimary.ignoresSafeArea()
 
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 20) {
 
-                    // MARK: - Header
                     headerView
 
-                    // MARK: - Spending Card
                     SpendingCardView(
                         total: viewModel.totalThisMonth(expenses),
                         change: viewModel.monthChange(expenses),
-                        onAddExpense: {
-                            coordinator.presentSheet(.addExpense)
-                        },
-                        onBreakdown: {
-                            coordinator.presentSheet(.breakdown)
-                        }
+                        onAddExpense: { coordinator.presentSheet(.addExpense) },
+                        onBreakdown:  { coordinator.presentSheet(.breakdown) }
                     )
 
-                    // MARK: - Spending Breakdown Chart
                     SpendingBreakdownCard(
-                        monthlyTotals: viewModel.monthlyTotals(expensesForYear),
-                        categoryBreakdown: viewModel.categoryBreakdown(expenses),
-                        selectedMonth: viewModel.selectedChartMonth,
-                        isShowingPie: viewModel.isShowingPieChart,
-                        onBarTap: { month in
-                            viewModel.selectBar(month)
-                        },
-                        onBack: {
-                            viewModel.showBarChart()
-                        },
-                        selectedYear: selectedYear,
-                        onYearChange: { year in
-                            selectedYear = year
-                        }
+                        monthlyTotals:      viewModel.monthlyTotals(expensesForYear),
+                        categoryBreakdown:  viewModel.categoryBreakdown(expenses),
+                        selectedMonth:      viewModel.selectedChartMonth,
+                        isShowingPie:       viewModel.isShowingPieChart,
+                        onBarTap:           { viewModel.selectBar($0) },
+                        onBack:             { viewModel.showBarChart() },
+                        selectedYear:       selectedYear,
+                        onYearChange:       { selectedYear = $0 }
                     )
 
-                    // MARK: - Recent Spendings
                     RecentSpendingsView(
                         expenses: viewModel.recentExpenses(expenses),
-                        onSeeAll: {
-                            coordinator.switchTab(1)  // go to Expenses tab
-                        },
-                        onTap: { expense in
-                            coordinator.presentSheet(.expenseDetail(id: expense.id))
-                        }
+                        onSeeAll: { coordinator.switchTab(1) },
+                        onTap:    { coordinator.presentSheet(.expenseDetail(id: $0.id)) }
                     )
 
-                    // Bottom padding for tab bar
                     Spacer().frame(height: 20)
                 }
                 .padding(.horizontal, 16)
@@ -93,6 +77,15 @@ struct DashboardView: View {
             }
         }
         .navigationBarHidden(true)
+        .sheet(isPresented: $showNotifications) {
+            NotificationsSheet()
+        }
+        .onAppear {
+            notifManager.refresh(expenses: expenses)
+        }
+        .onChange(of: expenses.count) {
+            notifManager.refresh(expenses: expenses)
+        }
     }
 
     // MARK: - Header
@@ -109,42 +102,33 @@ struct DashboardView: View {
 
             Spacer()
 
-            // Notification bell
-            Button(action: {
-                // Navigate to notifications / show last summary
-            }) {
+            // Bell — badge only when there are real unread notifications
+            Button(action: { showNotifications = true }) {
                 ZStack(alignment: .topTrailing) {
-                    Image(systemName: "bell.fill")
+                    Image(systemName: notifManager.hasUnread ? "bell.fill" : "bell")
                         .font(.system(size: 20))
-                        .foregroundStyle(theme.textSecondary)
+                        .foregroundStyle(notifManager.hasUnread ? theme.accent : theme.textSecondary)
                         .frame(width: 44, height: 44)
-                        .background(
-                            Circle().fill(theme.backgroundCard)
-                        )
+                        .background(Circle().fill(theme.backgroundCard))
 
-                    // Unread badge — shown when there's a weekly summary available
-                    if hasNotificationBadge {
-                        Circle()
-                            .fill(theme.accent)
-                            .frame(width: 10, height: 10)
-                            .offset(x: 2, y: -2)
+                    if notifManager.hasUnread {
+                        ZStack {
+                            Circle().fill(theme.backgroundPrimary).frame(width: 14, height: 14)
+                            Circle().fill(theme.negative).frame(width: 10, height: 10)
+                        }
+                        .offset(x: 3, y: -3)
                     }
                 }
             }
         }
         .padding(.top, 8)
     }
-
-    // Simple rule: show badge on Mondays (weekly summary day)
-    private var hasNotificationBadge: Bool {
-        Calendar.current.component(.weekday, from: .now) == 2
-    }
 }
 
-// MARK: - Preview
 #Preview {
     DashboardView()
         .withTheme()
         .environment(AppCoordinator.preview)
+        .environment(\.notificationManager, AppNotificationManager.shared)
         .modelContainer(for: Expense.self, inMemory: true)
 }

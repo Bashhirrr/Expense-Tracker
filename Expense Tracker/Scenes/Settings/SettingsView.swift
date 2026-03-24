@@ -4,6 +4,8 @@
 //
 //  Created by WB-DB-L12216 on 18/02/2026.
 //
+
+
 //
 //  SettingsView.swift
 //  Expense Tracker
@@ -19,7 +21,9 @@
 //    @Environment(\.themeManager) var themeManager
 //
 //    @State private var vm = SettingsViewModel()
+//    @Environment(\.authManager) var authManager
 //    @State private var showThemePicker = false
+//    @State private var showSignOutConfirm = false
 //
 //    private var theme: AppTheme { themeManager.current }
 //
@@ -176,6 +180,24 @@
 //                        .buttonStyle(.plain)
 //                    }
 //
+//                    // MARK: Account
+//                    settingsSection(title: "Account") {
+//                        Button(action: { showSignOutConfirm = true }) {
+//                            SettingsRow(
+//                                icon: "rectangle.portrait.and.arrow.right",
+//                                iconColor: Color(hex: "FF5252"),
+//                                title: authManager.currentUser?.isGuest == true ? "Exit Guest Mode" : "Sign Out",
+//                                subtitle: authManager.currentUser?.email,
+//                                trailing: {
+//                                    Image(systemName: "chevron.right")
+//                                        .font(.caption.weight(.semibold))
+//                                        .foregroundStyle(theme.textTertiary)
+//                                }
+//                            )
+//                        }
+//                        .buttonStyle(.plain)
+//                    }
+//
 //                    // MARK: About SpendWise
 //                    settingsSection(title: "About SpendWise") {
 //                        // Rate App
@@ -261,6 +283,21 @@
 //            Button("Cancel", role: .cancel) {}
 //        } message: {
 //            Text("This will permanently delete all your expenses. This cannot be undone.")
+//        }
+//        .confirmationDialog(
+//            authManager.currentUser?.isGuest == true ? "Exit Guest Mode?" : "Sign Out?",
+//            isPresented: $showSignOutConfirm,
+//            titleVisibility: .visible
+//        ) {
+//            Button(authManager.currentUser?.isGuest == true ? "Exit Guest Mode" : "Sign Out",
+//                   role: .destructive) {
+//                authManager.signOut()
+//            }
+//            Button("Cancel", role: .cancel) {}
+//        } message: {
+//            Text(authManager.currentUser?.isGuest == true
+//                 ? "You will lose any unsaved guest data."
+//                 : "You will be returned to the login screen.")
 //        }
 //        .overlay {
 //            if vm.showExportSuccess {
@@ -401,22 +438,19 @@
 //                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { dismiss() }
 //                        }) {
 //                            HStack(spacing: 16) {
-//                                // Theme colour swatch
-//                                ZStack {
-//                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-//                                        .fill(t.backgroundCard)
-//                                        .frame(width: 52, height: 52)
-//                                    Circle()
-//                                        .fill(t.accent)
-//                                        .frame(width: 24, height: 24)
-//                                }
-//                                .overlay(
-//                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-//                                        .strokeBorder(
-//                                            themeManager.current == t ? t.accent : Color.clear,
-//                                            lineWidth: 2
-//                                        )
-//                                )
+//                                // App icon preview
+//                                Image(uiImage: UIImage(named: iconName(for: t)) ?? UIImage())
+//                                    .resizable()
+//                                    .scaledToFill()
+//                                    .frame(width: 56, height: 56)
+//                                    .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+//                                    .overlay(
+//                                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+//                                            .strokeBorder(
+//                                                themeManager.current == t ? t.accent : Color.clear,
+//                                                lineWidth: 2.5
+//                                            )
+//                                    )
 //
 //                                VStack(alignment: .leading, spacing: 4) {
 //                                    Text(t.rawValue)
@@ -470,10 +504,19 @@
 //
 //    private func themeAccentHex(_ t: AppTheme) -> String {
 //        switch t {
-//        case .emerald:  return "Deep green · #141E15"
-//        case .gold:     return "Warm gold · #1C1A0F"
-//        case .ocean:    return "Ocean blue · #0D1B2A"
-//        case .midnight: return "Midnight purple · #0F0F1A"
+//        case .emerald:  return "Emerald green · Default icon"
+//        case .gold:     return "Warm gold · Ruby icon"
+//        case .ocean:    return "Ocean blue · Sapphire icon"
+//        case .midnight: return "Midnight purple · Amethyst icon"
+//        }
+//    }
+//
+//    private func iconName(for t: AppTheme) -> String {
+//        switch t {
+//        case .emerald:  return "AppIcon"
+//        case .gold:     return "AppIcon-Ruby"
+//        case .ocean:    return "AppIcon-Sapphire"
+//        case .midnight: return "AppIcon-Amethyst"
 //        }
 //    }
 //}
@@ -617,10 +660,10 @@
 //}
 
 
-
-
-
-
+//
+//  SettingsView.swift
+//  Expense Tracker
+//
 
 //
 //  SettingsView.swift
@@ -629,6 +672,7 @@
 
 import SwiftUI
 import SwiftData
+internal import UniformTypeIdentifiers
 
 struct SettingsView: View {
 
@@ -638,7 +682,8 @@ struct SettingsView: View {
 
     @State private var vm = SettingsViewModel()
     @Environment(\.authManager) var authManager
-    @State private var showThemePicker = false
+    @State private var showThemePicker  = false
+    @State private var showImportPicker  = false
     @State private var showSignOutConfirm = false
 
     private var theme: AppTheme { themeManager.current }
@@ -691,9 +736,30 @@ struct SettingsView: View {
                         // Export CSV
                         Button(action: { vm.exportCSV(expenses: expenses) }) {
                             SettingsRow(
-                                icon: "tablecells",
+                                icon: "arrow.up.doc.fill",
                                 iconColor: Color(hex: "2196F3"),
-                                title: "Export CSV Report",
+                                title: "Export CSV",
+                                subtitle: "Share your expenses as a CSV file",
+                                trailing: {
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(theme.textTertiary)
+                                }
+                            )
+                        }
+                        .buttonStyle(.plain)
+
+                        Divider()
+                            .background(theme.border)
+                            .padding(.leading, 58)
+
+                        // Import CSV
+                        Button(action: { showImportPicker = true }) {
+                            SettingsRow(
+                                icon: "arrow.down.doc.fill",
+                                iconColor: Color(hex: "4CAF50"),
+                                title: "Import CSV",
+                                subtitle: "Import from a SpendWise CSV file",
                                 trailing: {
                                     Image(systemName: "chevron.right")
                                         .font(.caption.weight(.semibold))
@@ -884,6 +950,15 @@ struct SettingsView: View {
         .sheet(isPresented: $vm.showCurrencyPicker) {
             CurrencyPickerSheet()
         }
+        .fileImporter(
+            isPresented: $showImportPicker,
+            allowedContentTypes: [.commaSeparatedText],
+            allowsMultipleSelection: false
+        ) { result in
+            if let url = try? result.get().first {
+                vm.importCSV(url: url, context: context)
+            }
+        }
         .sheet(item: $vm.exportedFile) { wrapper in
             ShareSheet(url: wrapper.url)
                 .presentationDetents([.medium, .large])
@@ -916,6 +991,16 @@ struct SettingsView: View {
                  : "You will be returned to the login screen.")
         }
         .overlay {
+            if vm.showImportSuccess {
+                toastView(
+                    message: "Imported \(vm.importedCount) expense\(vm.importedCount == 1 ? "" : "s") ✅",
+                    icon: "arrow.down.doc.fill",
+                    color: theme.positive
+                )
+            }
+            if vm.showImportError {
+                toastView(message: "Import failed. Check file format.", icon: "xmark.circle.fill", color: theme.negative)
+            }
             if vm.showExportSuccess {
                 toastView(message: "CSV ready to share!", icon: "checkmark.circle.fill", color: theme.positive)
             }
@@ -1054,22 +1139,19 @@ struct ThemePickerSheet: View {
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { dismiss() }
                         }) {
                             HStack(spacing: 16) {
-                                // Theme colour swatch
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .fill(t.backgroundCard)
-                                        .frame(width: 52, height: 52)
-                                    Circle()
-                                        .fill(t.accent)
-                                        .frame(width: 24, height: 24)
-                                }
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .strokeBorder(
-                                            themeManager.current == t ? t.accent : Color.clear,
-                                            lineWidth: 2
-                                        )
-                                )
+                                // App icon preview
+                                Image(uiImage: UIImage(named: iconName(for: t)) ?? UIImage())
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(width: 56, height: 56)
+                                    .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                            .strokeBorder(
+                                                themeManager.current == t ? t.accent : Color.clear,
+                                                lineWidth: 2.5
+                                            )
+                                    )
 
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(t.rawValue)
@@ -1123,10 +1205,19 @@ struct ThemePickerSheet: View {
 
     private func themeAccentHex(_ t: AppTheme) -> String {
         switch t {
-        case .emerald:  return "Deep green · #141E15"
-        case .gold:     return "Warm gold · #1C1A0F"
-        case .ocean:    return "Ocean blue · #0D1B2A"
-        case .midnight: return "Midnight purple · #0F0F1A"
+        case .emerald:  return "Emerald green · Default icon"
+        case .gold:     return "Warm gold · Ruby icon"
+        case .ocean:    return "Ocean blue · Sapphire icon"
+        case .midnight: return "Midnight purple · Amethyst icon"
+        }
+    }
+
+    private func iconName(for t: AppTheme) -> String {
+        switch t {
+        case .emerald:  return "AppIcon"
+        case .gold:     return "AppIcon-Ruby"
+        case .ocean:    return "AppIcon-Sapphire"
+        case .midnight: return "AppIcon-Amethyst"
         }
     }
 }
