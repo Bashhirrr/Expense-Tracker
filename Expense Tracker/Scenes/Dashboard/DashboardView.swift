@@ -3,12 +3,6 @@
 //  Expense Tracker
 //
 //  Created by WB-DB-L12216 on 18/02/2026.
-//
-
-//
-//  DashboardView.swift
-//  Expense Tracker
-//
 
 //
 //  DashboardView.swift
