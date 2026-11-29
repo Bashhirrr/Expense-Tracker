@@ -33,9 +33,6 @@
 		81061DFB2F4616EA00C67524 /* Exceptions for "Expense Tracker" folder in "Expense Tracker" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				Components/CategoryBadge.swift,
-				Components/PillButton.swift,
-				Components/ThemedCard.swift,
 				"Expense TrackerTests/Expense_TrackerTests.swift",
 			);
 			target = 81061DB42F46152F00C67524 /* Expense Tracker */;
@@ -406,8 +403,8 @@
 		81061DDC2F46152F00C67524 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Ruby AppIcon-Sapphire AppIcon-Amethyst";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -441,8 +438,8 @@
 		81061DDD2F46152F00C67524 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Ruby AppIcon-Sapphire AppIcon-Amethyst";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;

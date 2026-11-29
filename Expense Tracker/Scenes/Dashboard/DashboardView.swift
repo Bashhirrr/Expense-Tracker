@@ -4,11 +4,6 @@
 //
 //  Created by WB-DB-L12216 on 18/02/2026.
 
-//
-//  DashboardView.swift
-//  Expense Tracker
-//
-
 import SwiftUI
 import SwiftData
 
@@ -17,6 +12,7 @@ struct DashboardView: View {
     @Query(sort: \Expense.date, order: .reverse) private var expenses: [Expense]
     @Environment(\.themeManager) var themeManager
     @Environment(\.notificationManager) var notifManager
+    @Environment(\.authManager) var authManager
     @Environment(AppCoordinator.self) var coordinator
 
     @State private var viewModel = DashboardViewModel()
@@ -82,6 +78,12 @@ struct DashboardView: View {
         }
     }
 
+    private var displayName: String {
+        guard let user = authManager.currentUser, !user.isGuest,
+              let first = user.name.split(separator: " ").first else { return "SpendWise" }
+        return String(first)
+    }
+
     // MARK: - Header
     private var headerView: some View {
         HStack(alignment: .center) {
@@ -89,7 +91,7 @@ struct DashboardView: View {
                 Text(viewModel.greeting)
                     .font(.subheadline)
                     .foregroundStyle(theme.textSecondary)
-                Text("SpendWise")
+                Text(displayName)
                     .font(.system(size: 26, weight: .bold, design: .rounded))
                     .foregroundStyle(theme.textPrimary)
             }

@@ -76,8 +76,8 @@ final class Expense_TrackerTests: XCTestCase {
 
         XCTAssertEqual(breakdown.count, 2)
         XCTAssertEqual(breakdown.first?.category, .food)
-        XCTAssertEqual(breakdown.first?.total, 50, accuracy: 0.001)
-        XCTAssertEqual(breakdown.first?.percentage, 50, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(breakdown.first?.total), 50, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(breakdown.first?.percentage), 50, accuracy: 0.001)
         XCTAssertEqual(breakdown.last?.category, .transport)
     }
 
@@ -175,6 +175,20 @@ final class Expense_TrackerTests: XCTestCase {
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         let container = try ModelContainer(for: schema, configurations: [configuration])
         return ModelContext(container)
+    }
+
+    func testEmailValidationAndNormalization() {
+        XCTAssertTrue(AuthManager.isValidEmail("dami@example.com"))
+        XCTAssertFalse(AuthManager.isValidEmail("dami@example"))
+        XCTAssertFalse(AuthManager.isValidEmail("@example.com"))
+        XCTAssertFalse(AuthManager.isValidEmail("dami example@x.com"))
+        XCTAssertEqual(AuthManager.normalize("  Dami@Example.COM "), "dami@example.com")
+    }
+
+    func testNewExpenseDefaultsAreCloudKitSafe() {
+        let expense = makeExpense(title: "Bus", amount: -3.5, date: .now, category: .transport)
+        XCTAssertEqual(expense.amount, 3.5, accuracy: 0.001, "Amounts are always stored as positive")
+        XCTAssertNil(expense.receiptImageData)
     }
 
     private func makeExpense(

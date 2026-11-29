@@ -12,14 +12,19 @@ import SwiftData
 final class Expense {
 
     // MARK: - Properties
-    var id: UUID
-    var title: String
-    var amount: Double          // always stored as positive
-    var date: Date
-    var category: ExpenseCategory
-    var paymentMethod: PaymentMethod
-    var notes: String
-    var receiptImageData: Data?  // optional receipt photo
+    // CloudKit sync requires every stored property to have a default value
+    // (or be optional) and forbids unique constraints — keep it that way.
+    var id: UUID = UUID()
+    var title: String = ""
+    var amount: Double = 0                     // always stored as positive
+    var date: Date = Date.now
+    var category: ExpenseCategory = ExpenseCategory.other
+    var paymentMethod: PaymentMethod = PaymentMethod.cash
+    var notes: String = ""
+
+    /// Optional receipt photo. External storage keeps the database small and
+    /// lets CloudKit sync it as an asset instead of inline record data.
+    @Attribute(.externalStorage) var receiptImageData: Data?
 
     // MARK: - Init
     init(

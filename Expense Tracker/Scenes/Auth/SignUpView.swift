@@ -5,11 +5,6 @@
 //  Created by WB-DB-L12216 on 05/03/2026.
 //
 
-//
-//  SignUpView.swift
-//  Expense Tracker
-//
-
 import SwiftUI
 
 struct SignUpView: View {
@@ -40,7 +35,7 @@ struct SignUpView: View {
 
     private var canSubmit: Bool {
         !name.trimmingCharacters(in: .whitespaces).isEmpty &&
-        email.contains("@") &&
+        AuthManager.isValidEmail(AuthManager.normalize(email)) &&
         isStrongPassword &&
         passwordsMatch &&
         agreedToTerms &&
@@ -255,20 +250,26 @@ struct SignUpView: View {
             }
             .buttonStyle(.plain)
 
-            Text("I agree to the ")
+            Text(termsText)
                 .font(.caption)
-                .foregroundStyle(theme.textSecondary) +
-            Text("Terms of Service")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(theme.accent) +
-            Text(" and ")
-                .font(.caption)
-                .foregroundStyle(theme.textSecondary) +
-            Text("Privacy Policy")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(theme.accent)
+                .foregroundStyle(theme.textSecondary)
+                .tint(theme.accent)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var termsText: AttributedString {
+        var text = AttributedString("I agree to the ")
+        var terms = AttributedString("Terms of Service")
+        terms.link = AppLinks.termsOfService
+        terms.font = .caption.weight(.semibold)
+        var privacy = AttributedString("Privacy Policy")
+        privacy.link = AppLinks.privacyPolicy
+        privacy.font = .caption.weight(.semibold)
+        text.append(terms)
+        text.append(AttributedString(" and "))
+        text.append(privacy)
+        return text
     }
 
     // MARK: - Create Account Button
@@ -327,6 +328,7 @@ struct SignUpView: View {
                     email: email,
                     password: password
                 )
+                dismiss()
             } catch {
                 withAnimation { errorMessage = error.localizedDescription }
             }

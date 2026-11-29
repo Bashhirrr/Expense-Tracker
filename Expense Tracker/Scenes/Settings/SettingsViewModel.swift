@@ -3,6 +3,11 @@
 //  Expense Tracker
 //
 
+//
+//  SettingsViewModel.swift
+//  Expense Tracker
+//
+
 import SwiftUI
 import SwiftData
 
@@ -20,12 +25,10 @@ final class SettingsViewModel {
         }
     }
 
-    var iCloudSyncEnabled: Bool {
-        didSet { UserDefaults.standard.set(iCloudSyncEnabled, forKey: "iCloudSyncEnabled") }
-    }
-
     var showCurrencyPicker = false
     var showClearDataConfirm = false
+    var showSignOutConfirm = false
+    var showDeleteAccountConfirm = false
     var showExportSuccess = false
     var showExportError = false
     var showImportSuccess = false
@@ -35,7 +38,6 @@ final class SettingsViewModel {
 
     init() {
         self.dailyReminderEnabled = UserDefaults.standard.bool(forKey: "dailyReminderEnabled")
-        self.iCloudSyncEnabled = UserDefaults.standard.bool(forKey: "iCloudSyncEnabled")
     }
 
     @MainActor
@@ -274,6 +276,14 @@ final class SettingsViewModel {
     func clearAllData(context: ModelContext) {
         try? context.delete(model: Expense.self)
         try? context.save()
+    }
+
+    /// Deletes the person's expenses, reminders and account credentials, then signs out.
+    func deleteAccount(authManager: AuthManager, dataStore: DataStore) {
+        dataStore.deleteAllExpenses()
+        NotificationService.shared.removeAllNotifications()
+        UserDefaults.standard.set(false, forKey: "dailyReminderEnabled")
+        authManager.deleteAccount()
     }
 
     var appVersion: String {

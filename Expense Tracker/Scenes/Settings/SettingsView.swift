@@ -7,6 +7,7 @@ import SwiftUI
 import SwiftData
 import LocalAuthentication
 import UniformTypeIdentifiers
+import StoreKit
 
 struct SettingsView: View {
 
@@ -14,6 +15,10 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.themeManager) var themeManager
     @Environment(\.appLockManager) var appLockManager
+    @Environment(\.authManager) var authManager
+    @Environment(DataStore.self) var dataStore
+    @Environment(\.openURL) private var openURL
+    @Environment(\.requestReview) private var requestReview
 
     @State private var vm = SettingsViewModel()
     @State private var showThemePicker = false
@@ -28,6 +33,8 @@ struct SettingsView: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 28) {
                     headerView
+
+                    accountSection
 
                     settingsSection(title: "Appearance") {
                         Button(action: { showThemePicker = true }) {
@@ -93,11 +100,12 @@ struct SettingsView: View {
                             icon: "icloud.fill",
                             iconColor: Color(hex: "0EA5E9"),
                             title: "iCloud Sync",
-                            subtitle: "Saved locally for now",
+                            subtitle: dataStore.syncStatus.subtitle,
                             trailing: {
-                                Toggle("", isOn: $vm.iCloudSyncEnabled)
+                                Toggle("", isOn: iCloudSyncBinding)
                                     .tint(theme.accent)
                                     .labelsHidden()
+                                    .disabled(dataStore.isSwitching)
                             }
                         )
                     }
@@ -188,7 +196,7 @@ struct SettingsView: View {
 
                         sectionDivider
 
-                        Button(action: {}) {
+                        Button(action: openSupport) {
                             SettingsRow(
                                 icon: "questionmark.circle.fill",
                                 iconColor: Color(hex: "607D8B"),
@@ -239,7 +247,33 @@ struct SettingsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This will permanently delete all your expenses. This cannot be undone.")
+            Text(dataStore.isSyncEnabled
+                 ? "This will permanently delete all your expenses on every device signed in to your iCloud. This cannot be undone."
+                 : "This will permanently delete all your expenses. This cannot be undone.")
+        }
+        .confirmationDialog(
+            authManager.currentUser?.isGuest == true ? "Leave guest mode?" : "Sign out?",
+            isPresented: $vm.showSignOutConfirm,
+            titleVisibility: .visible
+        ) {
+            Button(authManager.currentUser?.isGuest == true ? "Continue" : "Sign Out") {
+                authManager.signOut()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Your expenses stay on this iPhone.")
+        }
+        .confirmationDialog(
+            "Delete your account?",
+            isPresented: $vm.showDeleteAccountConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Delete Account and Data", role: .destructive) {
+                vm.deleteAccount(authManager: authManager, dataStore: dataStore)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This removes your SpendWise account and permanently deletes all your expenses\(dataStore.isSyncEnabled ? ", including the copies in iCloud" : ""). This cannot be undone.")
         }
         .alert("Biometric Security", isPresented: biometricAlertBinding) {
             Button("OK", role: .cancel) {
@@ -264,6 +298,120 @@ struct SettingsView: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
+    }
+
+    // MARK: - Account
+
+    @ViewBuilder
+    private var accountSection: some View {
+        if let user = authManager.currentUser {
+            settingsSection(title: "Account") {
+                HStack(spacing: 14) {
+                    ZStack {
+                        Circle()
+                            .fill(
+                                LinearGradient(
+                                    colors: [theme.accentLight, theme.accent],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                        if user.isGuest {
+                            Image(systemName: "person.fill")
+                                .font(.system(size: 20, weight: .semibold))
+                                .foregroundStyle(.white)
+                        } else {
+                            Text(user.initials)
+                                .font(.system(size: 18, weight: .bold, design: .rounded))
+                                .foregroundStyle(.white)
+                        }
+                    }
+                    .frame(width: 48, height: 48)
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(user.name)
+                            .font(.headline)
+                            .foregroundStyle(theme.textPrimary)
+                        Text(user.email.isEmpty ? user.provider.label : user.email)
+                            .font(.caption)
+                            .foregroundStyle(theme.textSecondary)
+                            .lineLimit(1)
+                    }
+
+                    Spacer()
+
+                    if user.provider == .apple {
+                        Image(systemName: "apple.logo")
+                            .foregroundStyle(theme.textTertiary)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+
+                sectionDivider
+
+                if user.isGuest {
+                    Button(action: { vm.showSignOutConfirm = true }) {
+                        SettingsRow(
+                            icon: "person.crop.circle.badge.plus",
+                            iconColor: theme.accent,
+                            title: "Sign In or Create Account",
+                            subtitle: "Your expenses will still be here",
+                            trailing: {
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(theme.textTertiary)
+                            }
+                        )
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Button(action: { vm.showSignOutConfirm = true }) {
+                        SettingsRow(
+                            icon: "rectangle.portrait.and.arrow.right",
+                            iconColor: Color(hex: "607D8B"),
+                            title: "Sign Out",
+                            trailing: {
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(theme.textTertiary)
+                            }
+                        )
+                    }
+                    .buttonStyle(.plain)
+
+                    sectionDivider
+
+                    Button(action: { vm.showDeleteAccountConfirm = true }) {
+                        SettingsRow(
+                            icon: "person.crop.circle.badge.xmark",
+                            iconColor: Color(hex: "FF5252"),
+                            title: "Delete Account",
+                            subtitle: "Removes your account and all expenses",
+                            trailing: {
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(theme.textTertiary)
+                            }
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var iCloudSyncBinding: Binding<Bool> {
+        Binding(
+            get: { dataStore.isSyncEnabled },
+            set: { dataStore.setSyncEnabled($0) }
+        )
+    }
+
+    private func openSupport() {
+        if let url = AppLinks.supportMailURL {
+            openURL(url)
+        }
     }
 
     private var biometricLockBinding: Binding<Bool> {
@@ -299,12 +447,12 @@ struct SettingsView: View {
                 .foregroundStyle(theme.textTertiary)
 
             HStack(spacing: 16) {
-                Button("Privacy Policy") {}
+                Button("Privacy Policy") { openURL(AppLinks.privacyPolicy) }
                     .font(.caption)
                     .foregroundStyle(theme.textTertiary)
                 Text("·")
                     .foregroundStyle(theme.textTertiary)
-                Button("Terms of Service") {}
+                Button("Terms of Service") { openURL(AppLinks.termsOfService) }
                     .font(.caption)
                     .foregroundStyle(theme.textTertiary)
             }
@@ -399,9 +547,7 @@ struct SettingsView: View {
     }
 
     private func rateApp() {
-        if let url = URL(string: "itms-apps://itunes.apple.com/app/idYOUR_APP_ID?action=write-review") {
-            UIApplication.shared.open(url)
-        }
+        requestReview()
     }
 }
 
@@ -687,5 +833,6 @@ struct ExportWrapper: Identifiable {
 #Preview {
     SettingsView()
         .withTheme()
+        .environment(DataStore.shared)
         .modelContainer(for: Expense.self, inMemory: true)
 }

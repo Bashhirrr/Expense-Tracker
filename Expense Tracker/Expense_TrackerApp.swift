@@ -11,16 +11,8 @@ import LocalAuthentication
 struct Expense_TrackerApp: App {
 
     @State private var appLockManager = AppLockManager.shared
-
-    var sharedModelContainer: ModelContainer = {
-        let schema = Schema([Expense.self])
-        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
-        do {
-            return try ModelContainer(for: schema, configurations: [config])
-        } catch {
-            fatalError("Could not create ModelContainer: \(error)")
-        }
-    }()
+    @State private var authManager    = AuthManager.shared
+    @State private var dataStore      = DataStore.shared
 
     var body: some Scene {
         WindowGroup {
@@ -28,8 +20,9 @@ struct Expense_TrackerApp: App {
                 .withTheme()
                 .environment(\.notificationManager, AppNotificationManager.shared)
                 .environment(\.appLockManager, appLockManager)
+                .environment(\.authManager, authManager)
+                .environment(dataStore)
         }
-        .modelContainer(sharedModelContainer)
     }
 }
 
@@ -40,6 +33,8 @@ struct AppRootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.themeManager) private var themeManager
     @Environment(\.appLockManager) private var appLockManager
+    @Environment(\.authManager) private var authManager
+    @Environment(DataStore.self) private var dataStore
 
     @State private var appState: AppState = .splash
     @State private var splashOpacity: Double = 1
@@ -63,36 +58,55 @@ struct AppRootView: View {
                 .transition(.opacity)
 
             case .main:
-                RootTabView()
-                    .transition(.asymmetric(
-                        insertion: .move(edge: .bottom).combined(with: .opacity),
-                        removal: .opacity
-                    ))
+                if authManager.isAuthenticated {
+                    RootTabView()
+                        .transition(.asymmetric(
+                            insertion: .move(edge: .bottom).combined(with: .opacity),
+                            removal: .opacity
+                        ))
+                } else {
+                    LoginView()
+                        .transition(.opacity)
+                }
             }
 
-            if appState == .main && appLockManager.isBiometricLockEnabled && !appLockManager.isUnlocked {
+            if isLocked {
                 biometricLockView
                     .transition(.opacity)
             }
         }
+        .modelContainer(dataStore.container)
         .animation(.easeInOut(duration: 0.4), value: appState)
+        .animation(.easeInOut(duration: 0.4), value: authManager.isAuthenticated)
         .animation(.easeInOut(duration: 0.2), value: appLockManager.isUnlocked)
         .task(id: appState) {
-            if appState == .main {
+            if appState == .main && authManager.isAuthenticated {
                 await appLockManager.unlockIfNeeded()
             }
+        }
+        .onChange(of: authManager.isAuthenticated) { _, signedIn in
+            // Signing in is itself proof of identity — don't ask for Face ID again.
+            if signedIn { appLockManager.isUnlocked = true }
         }
         .onChange(of: scenePhase) { _, newPhase in
             switch newPhase {
             case .background, .inactive:
                 appLockManager.lockIfNeeded()
             case .active:
+                guard authManager.isAuthenticated else { return }
                 Task { await appLockManager.unlockIfNeeded() }
             @unknown default:
                 break
             }
         }
         .preferredColorScheme(.dark)
+    }
+
+    private var isLocked: Bool {
+        appState == .main &&
+        authManager.isAuthenticated &&
+        appLockManager.isBiometricLockEnabled &&
+        !appLockManager.isUnlocked
     }
 
     private var biometricLockView: some View {

@@ -5,11 +5,6 @@
 //  Created by WB-DB-L12216 on 05/03/2026.
 //
 
-//
-//  LoginView.swift
-//  Expense Tracker
-//
-
 import SwiftUI
 import AuthenticationServices
 
@@ -27,6 +22,7 @@ struct LoginView: View {
     @State private var emailFocused = false
     @State private var passwordFocused = false
     @State private var showPassword = false
+    @State private var showResetPassword = false
 
     // Entry animation
     @State private var contentOpacity: Double = 0
@@ -35,7 +31,7 @@ struct LoginView: View {
     private var theme: AppTheme { themeManager.current }
 
     private var canSubmit: Bool {
-        email.contains("@") && password.count >= 6 && !isLoading
+        AuthManager.isValidEmail(AuthManager.normalize(email)) && password.count >= 6 && !isLoading
     }
 
     var body: some View {
@@ -65,7 +61,7 @@ struct LoginView: View {
                         // Forgot password
                         HStack {
                             Spacer()
-                            Button("Forgot password?") { }
+                            Button("Forgot password?") { showResetPassword = true }
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(theme.accent)
                         }
@@ -90,7 +86,6 @@ struct LoginView: View {
                     // MARK: Social buttons
                     VStack(spacing: 12) {
                         appleSignInButton
-                        googleSignInButton
                         guestButton
                     }
                     .padding(.horizontal, 24)
@@ -119,6 +114,9 @@ struct LoginView: View {
         }
         .fullScreenCover(isPresented: $showSignUp) {
             SignUpView()
+        }
+        .sheet(isPresented: $showResetPassword) {
+            ResetPasswordView(prefilledEmail: email)
         }
     }
 
@@ -228,52 +226,18 @@ struct LoginView: View {
 
     // MARK: - Apple Sign In
     private var appleSignInButton: some View {
-        Button(action: mockAppleSignIn) {
-            HStack(spacing: 10) {
-                Image(systemName: "apple.logo")
-                    .font(.system(size: 18, weight: .semibold))
-                Text("Continue with Apple")
-                    .font(.subheadline.weight(.semibold))
+        SignInWithAppleButton(.continue) { request in
+            authManager.configureAppleRequest(request)
+        } onCompletion: { result in
+            do {
+                try authManager.handleAppleSignIn(result)
+            } catch {
+                withAnimation { errorMessage = error.localizedDescription }
             }
-            .foregroundStyle(theme.textPrimary)
-            .frame(maxWidth: .infinity)
-            .frame(height: 54)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(theme.backgroundCard)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(theme.border, lineWidth: 1)
-                    )
-            )
         }
-        .buttonStyle(.plain)
-    }
-
-    // MARK: - Google Sign In
-    private var googleSignInButton: some View {
-        Button(action: mockGoogleSignIn) {
-            HStack(spacing: 10) {
-                // Google G icon via text (no asset needed)
-                Text("G")
-                    .font(.system(size: 18, weight: .bold, design: .rounded))
-                    .foregroundStyle(Color(hex: "4285F4"))
-                Text("Continue with Google")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(theme.textPrimary)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 54)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(theme.backgroundCard)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(theme.border, lineWidth: 1)
-                    )
-            )
-        }
-        .buttonStyle(.plain)
+        .signInWithAppleButtonStyle(.white)
+        .frame(height: 54)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     // MARK: - Guest Button
@@ -330,24 +294,6 @@ struct LoginView: View {
                     errorMessage = error.localizedDescription
                 }
             }
-            isLoading = false
-        }
-    }
-
-    private func mockAppleSignIn() {
-        isLoading = true
-        Task {
-            try? await Task.sleep(nanoseconds: 800_000_000)
-            authManager.signInWithApple(name: "Apple User", email: "user@icloud.com")
-            isLoading = false
-        }
-    }
-
-    private func mockGoogleSignIn() {
-        isLoading = true
-        Task {
-            try? await Task.sleep(nanoseconds: 800_000_000)
-            authManager.signInWithGoogle(name: "Google User", email: "user@gmail.com")
             isLoading = false
         }
     }
